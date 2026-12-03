@@ -1,8 +1,13 @@
 package com.example.repository;
 
+import com.example.model.DownloadStatus;
 import com.example.model.DownloadTask;
 
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,77 +18,77 @@ public class DownloadRepository {
         this.dbContext = dbContext;
     }
 
-    public int add(DownloadTask task) {
-        String sql = "INSERT INTO DownloadTasks (url, save_path, downloaded_bytes, status) VALUES (?, ?, ?, ?)";
+    public synchronized int add(DownloadTask task) {
+        String sql = "INSERT INTO DownloadTasks (url, save_path, downloaded_bytes, total_bytes, status) VALUES (?, ?, ?, ?, ?)";
         try (Connection conn = dbContext.connect();
-             // Вказуємо, що хочемо отримати згенеровані ключі
              PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             pstmt.setString(1, task.getUrl());
             pstmt.setString(2, task.getSavePath());
             pstmt.setLong(3, task.getDownloadedBytes());
-            pstmt.setString(4, task.getStatus());
+            pstmt.setLong(4, task.getTotalBytes());
+            pstmt.setString(5, task.getStatus().name());
             pstmt.executeUpdate();
 
-            // Отримуємо ID
-            try (ResultSet generatedKeys = pstmt.getGeneratedKeys()) {
-                if (generatedKeys.next()) {
-                    return generatedKeys.getInt(1);
+            try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Помилка збереження: " + e.getMessage());
+            System.err.println("Помилка збереження: " + e.getMessage());
         }
         return -1;
     }
 
-    // НОВИЙ МЕТОД: Оновлення статусу та прогресу в БД
-    public void update(int taskId, long downloadedBytes, String status) {
-        String sql = "UPDATE DownloadTasks SET downloaded_bytes = ?, status = ? WHERE task_id = ?";
+    public synchronized void update(int taskId, long downloadedBytes, long totalBytes, DownloadStatus status) {
+        String sql = "UPDATE DownloadTasks SET downloaded_bytes = ?, total_bytes = ?, status = ? WHERE task_id = ?";
         try (Connection conn = dbContext.connect();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setLong(1, downloadedBytes);
-            pstmt.setString(2, status);
-            pstmt.setInt(3, taskId);
+            pstmt.setLong(2, totalBytes);
+            pstmt.setString(3, status.name());
+            pstmt.setInt(4, taskId);
             pstmt.executeUpdate();
         } catch (SQLException e) {
-            System.out.println("Помилка оновлення: " + e.getMessage());
+            System.err.println("Помилка оновлення: " + e.getMessage());
         }
     }
 
-    public void delete(int taskId) {
+    public synchronized void delete(int taskId) {
         String sql = "DELETE FROM DownloadTasks WHERE task_id = ?";
         try (Connection conn = dbContext.connect();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
             pstmt.setInt(1, taskId);
             pstmt.executeUpdate();
-            System.out.println("Запис з ID " + taskId + " успішно видалено.");
-
         } catch (SQLException e) {
-            System.out.println("Помилка видалення: " + e.getMessage());
+            System.err.println("Помилка видалення: " + e.getMessage());
         }
     }
 
-    // Вибірка з БД
-    public List<DownloadTask> getAll() {
+    public synchronized List<DownloadTask> getAll() {
         List<DownloadTask> tasks = new ArrayList<>();
-        String sql = "SELECT * FROM DownloadTasks";
+        String sql = "SELECT * FROM DownloadTasks ORDER BY task_id";
         try (Connection conn = dbContext.connect();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
 
             while (rs.next()) {
+                long total = rs.getLong("total_bytes");
+                if (rs.wasNull()) {
+                    total = -1;
+                }
                 tasks.add(new DownloadTask(
                         rs.getInt("task_id"),
                         rs.getString("url"),
                         rs.getString("save_path"),
                         rs.getLong("downloaded_bytes"),
-                        rs.getString("status")
+                        total,
+                        DownloadStatus.fromDb(rs.getString("status"))
                 ));
             }
         } catch (SQLException e) {
-            System.out.println("Помилка вибірки: " + e.getMessage());
+            System.err.println("Помилка вибірки: " + e.getMessage());
         }
         return tasks;
     }

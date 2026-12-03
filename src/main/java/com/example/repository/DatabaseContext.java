@@ -2,23 +2,26 @@ package com.example.repository;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
 public class DatabaseContext {
-    // Шлях до файлу бази даних. Він створиться прямо в папці твого проєкту
-    private final String connectionString = "jdbc:sqlite:manager.db";
+    private final String connectionString;
 
     public DatabaseContext() {
+        this("manager.db");
+    }
+
+    public DatabaseContext(String dbFilePath) {
+        this.connectionString = "jdbc:sqlite:" + dbFilePath;
         initDatabase();
     }
 
-    // Метод для встановлення підключення до бази
     public Connection connect() throws SQLException {
         return DriverManager.getConnection(connectionString);
     }
 
-    // Метод, який створює таблицю, якщо її ще немає
     private void initDatabase() {
         String createTableSQL = """
             CREATE TABLE IF NOT EXISTS DownloadTasks (
@@ -26,23 +29,32 @@ public class DatabaseContext {
                 url VARCHAR(255) NOT NULL,
                 save_path VARCHAR(255) NOT NULL,
                 downloaded_bytes INTEGER DEFAULT 0,
-                status VARCHAR(20) DEFAULT 'Created',
+                total_bytes INTEGER DEFAULT -1,
+                status VARCHAR(20) DEFAULT 'PAUSED',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         """;
 
         try (Connection conn = connect();
              Statement stmt = conn.createStatement()) {
-            // Виконуємо SQL-запит
             stmt.execute(createTableSQL);
-            System.out.println("База даних успішно ініціалізована! Таблиця DownloadTasks готова.");
+            ensureColumn(conn, "total_bytes", "INTEGER DEFAULT -1");
         } catch (SQLException e) {
-            System.out.println("Помилка при створенні бази даних: " + e.getMessage());
+            System.err.println("Помилка при створенні бази даних: " + e.getMessage());
         }
     }
 
-    // Точка входу для тестування бази даних
-    public static void main(String[] args) {
-        new DatabaseContext();
+    private void ensureColumn(Connection conn, String column, String definition) throws SQLException {
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA table_info(DownloadTasks)")) {
+            while (rs.next()) {
+                if (column.equalsIgnoreCase(rs.getString("name"))) {
+                    return;
+                }
+            }
+        }
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute("ALTER TABLE DownloadTasks ADD COLUMN " + column + " " + definition);
+        }
     }
 }

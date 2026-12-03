@@ -1,36 +1,40 @@
 package com.example.command;
 
-import com.example.repository.DownloadRepository;
 import com.example.model.DownloadTask;
-
-import java.util.Map;
+import com.example.service.DownloadManager;
+import com.example.util.FileNames;
 
 public class ResumeDownloadCommand implements DownloadCommand {
-    private final int taskId;
-    private final String url;
-    private final String savePath;
-    private final long downloadedBytes;
-    private final DownloadRepository repository;
-    private final Map<Integer, DownloadTask> activeTasks;
+    private final DownloadManager manager;
+    private final DownloadTask task;
+    private boolean successful;
 
-    public ResumeDownloadCommand(int taskId, String url, String savePath, long downloadedBytes,
-                                 DownloadRepository repository, Map<Integer, DownloadTask> activeTasks) {
-        this.taskId = taskId;
-        this.url = url;
-        this.savePath = savePath;
-        this.downloadedBytes = downloadedBytes;
-        this.repository = repository;
-        this.activeTasks = activeTasks;
+    public ResumeDownloadCommand(DownloadManager manager, DownloadTask task) {
+        this.manager = manager;
+        this.task = task;
     }
 
     @Override
     public void execute() {
-        DownloadTask resumeTask = new DownloadTask(taskId, url, savePath, downloadedBytes, "Paused");
-        resumeTask.resumeTask();
+        successful = manager.resume(task.getId());
+    }
 
-        activeTasks.put(taskId, resumeTask);
-        resumeTask.start();
+    public boolean isSuccessful() {
+        return successful;
+    }
 
-        repository.update(taskId, downloadedBytes, resumeTask.getStatus());
+    @Override
+    public boolean isUndoable() {
+        return successful;
+    }
+
+    @Override
+    public boolean undo() {
+        return manager.pause(task.getId());
+    }
+
+    @Override
+    public String getDescription() {
+        return "Продовження «" + FileNames.nameOf(task.getSavePath()) + "»";
     }
 }

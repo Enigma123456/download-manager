@@ -2,6 +2,7 @@ package com.example.downloader;
 
 import com.example.model.DownloadStatus;
 import com.example.model.DownloadTask;
+import com.example.util.ErrorMessages;
 
 public abstract class AbstractDownloader implements Runnable {
 
@@ -24,7 +25,7 @@ public abstract class AbstractDownloader implements Runnable {
         this.callback = callback;
     }
 
-    //Шаблонний метод
+    // ---------------- Шаблонний метод ----------------
 
     @Override
     public final void run() {
@@ -46,14 +47,13 @@ public abstract class AbstractDownloader implements Runnable {
             if (stopRequested) {
                 task.setStatus(DownloadStatus.PAUSED);
             } else {
-                task.setErrorMessage(describe(e));
+                task.setErrorMessage(ErrorMessages.describe(e));
                 task.setStatus(DownloadStatus.ERROR);
             }
         } finally {
             try {
                 release();
             } catch (Exception ignored) {
-
             }
             if (task.getStatus() == DownloadStatus.DOWNLOADING) {
                 task.setStatus(DownloadStatus.ERROR); // аварійний вихід
@@ -63,7 +63,7 @@ public abstract class AbstractDownloader implements Runnable {
         }
     }
 
-    //Кроки, які визначають підкласи
+    // ---------------- Кроки, які визначають підкласи ----------------
 
     protected abstract void connect() throws Exception;
 
@@ -81,7 +81,8 @@ public abstract class AbstractDownloader implements Runnable {
 
     protected void onStop() {}
 
-    //Спільні можливості для підкласів
+    // ---------------- Спільні можливості для підкласів ----------------
+
 
     public final void stop() {
         stopRequested = true;
@@ -105,8 +106,4 @@ public abstract class AbstractDownloader implements Runnable {
         callback.onProgress(task);
     }
 
-    private static String describe(Exception e) {
-        String message = e.getMessage();
-        return message != null && !message.isBlank() ? message : e.getClass().getSimpleName();
-    }
 }

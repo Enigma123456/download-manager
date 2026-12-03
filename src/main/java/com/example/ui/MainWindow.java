@@ -1,199 +1,208 @@
 package com.example.ui;
 
-import com.example.command.*;
+import com.example.command.CommandHistory;
+import com.example.command.DeleteDownloadCommand;
+import com.example.command.PauseDownloadCommand;
+import com.example.command.ResumeDownloadCommand;
+import com.example.command.StartDownloadCommand;
 import com.example.model.DownloadTask;
-import com.example.repository.DatabaseContext;
-import com.example.repository.DownloadRepository;
+import com.example.service.DownloadManager;
+import com.example.util.FileNames;
 
 import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
 import java.awt.*;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import javax.swing.Timer;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
+/** Головне вікно. Містить лише відображення: уся логіка живе в DownloadManager і командах. */
 public class MainWindow extends JFrame {
-    private final DownloadRepository repository;
-    private JTable table;
-    private DefaultTableModel tableModel;
+    private final DownloadManager manager;
+    private final CommandHistory history = new CommandHistory();
+    private final DownloadTableModel tableModel;
+    private final JTable table;
+    private final JButton undoButton = new JButton("Скасувати");
 
-    // Мапа для відстеження активних потоків (ID -> Потік)
-    private Map<Integer, DownloadTask> activeTasks = new HashMap<>();
-
-    public MainWindow(DownloadRepository repository) {
-        this.repository = repository;
+    public MainWindow(DownloadManager manager) {
+        this.manager = manager;
 
         setTitle("Download Manager");
-        setSize(800, 400);
+        setSize(1000, 400);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        String[] columns = {"ID", "URL", "Шлях збереження", "Завантажено (байт)", "Статус"};
-        tableModel = new DefaultTableModel(columns, 0);
-        table = new JTable(tableModel);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                manager.shutdown();
+            }
+        });
 
-        // Приховуємо колонку ID від користувача, але залишаємо для логіки
-        table.removeColumn(table.getColumnModel().getColumn(0));
+        tableModel = new DownloadTableModel(manager);
+        table = new JTable(tableModel);
+        table.setRowHeight(24);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_PROGRESS).setCellRenderer(new ProgressRenderer());
+        table.getColumnModel().getColumn(DownloadTableModel.COL_NAME).setPreferredWidth(160);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_URL).setPreferredWidth(280);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_SIZE).setPreferredWidth(80);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_PROGRESS).setPreferredWidth(120);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_SPEED).setPreferredWidth(90);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_STATUS).setPreferredWidth(220);
 
         JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.getViewport().addMouseListener(new java.awt.event.MouseAdapter() {
+        scrollPane.getViewport().addMouseListener(new MouseAdapter() {
             @Override
-            public void mousePressed(java.awt.event.MouseEvent e) {
+            public void mousePressed(MouseEvent e) {
                 table.clearSelection();
             }
         });
         add(scrollPane, BorderLayout.CENTER);
 
-        JPanel bottomPanel = new JPanel();
         JButton addButton = new JButton("Додати");
         JButton pauseButton = new JButton("Пауза");
         JButton resumeButton = new JButton("Продовжити");
         JButton deleteButton = new JButton("Видалити");
 
+        JPanel bottomPanel = new JPanel();
         bottomPanel.add(addButton);
         bottomPanel.add(pauseButton);
         bottomPanel.add(resumeButton);
         bottomPanel.add(deleteButton);
+        bottomPanel.add(Box.createHorizontalStrut(30));
+        bottomPanel.add(undoButton);
         add(bottomPanel, BorderLayout.SOUTH);
 
-        addButton.addActionListener(e -> {
-            AddTaskDialog dialog = new AddTaskDialog(this);
-            dialog.setVisible(true);
+        addButton.addActionListener(e -> onAdd());
+        pauseButton.addActionListener(e -> onPause());
+        resumeButton.addActionListener(e -> onResume());
+        deleteButton.addActionListener(e -> onDelete());
+        undoButton.addActionListener(e -> onUndo());
 
-            if (dialog.isConfirmed()) {
-                String url = dialog.getUrl();
-                String saveDir = dialog.getSavePath();
-
-                String fileName = url.substring(url.lastIndexOf("/") + 1);
-                if (fileName.isEmpty() || !fileName.contains(".")) {
-                    fileName = "download.dat";
-                }
-
-                String fullPath = saveDir;
-                if (!fullPath.endsWith("/") && !fullPath.endsWith("\\")) {
-                    fullPath += "\\";
-                }
-                fullPath += fileName;
-
-                DownloadTask newTask = new DownloadTask(url, fullPath);
-                DownloadCommand startCommand = new StartDownloadCommand(newTask, repository, activeTasks);
-                startCommand.execute();
-
-                refreshTable();
+        // Гаряча клавіша Ctrl+Z
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "undo");
+        getRootPane().getActionMap().put("undo", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                onUndo();
             }
         });
 
-        pauseButton.addActionListener(e -> {
-            int selectedRow = table.getSelectedRow();
-            if (selectedRow >= 0) {
-                int taskId = (int) tableModel.getValueAt(selectedRow, 0);
-                DownloadTask task = activeTasks.get(taskId);
-
-                if (task != null) {
-                    DownloadCommand pauseCommand = new PauseDownloadCommand(task, repository, activeTasks);
-                    pauseCommand.execute();
-
-                    refreshTable();
-                } else {
-                    JOptionPane.showMessageDialog(this, "Це завантаження не активне.");
-                }
-            } else {
-                JOptionPane.showMessageDialog(this, "Виберіть рядок для паузи.");
-            }
-        });
-
-        resumeButton.addActionListener(e -> {
-            int selectedRow = table.getSelectedRow();
-            if (selectedRow >= 0) {
-                int taskId = (int) tableModel.getValueAt(selectedRow, 0);
-                String status = (String) tableModel.getValueAt(selectedRow, 4);
-
-                if ("Paused".equals(status)) {
-                    String url = (String) tableModel.getValueAt(selectedRow, 1);
-                    String savePath = (String) tableModel.getValueAt(selectedRow, 2);
-                    long downloadedBytes = (long) tableModel.getValueAt(selectedRow, 3);
-
-                    DownloadCommand resumeCommand = new ResumeDownloadCommand(
-                            taskId, url, savePath, downloadedBytes, repository, activeTasks
-                    );
-                    resumeCommand.execute();
-
-                    refreshTable();
-                } else {
-                    JOptionPane.showMessageDialog(this, "Можна відновити лише файли зі статусом 'Paused'.");
-                }
-            } else {
-                JOptionPane.showMessageDialog(this, "Виберіть рядок для відновлення.");
-            }
-        });
-
-        deleteButton.addActionListener(e -> {
-            int selectedRow = table.getSelectedRow();
-            if (selectedRow >= 0) {
-                int taskId = (int) tableModel.getValueAt(selectedRow, 0);
-                int confirm = JOptionPane.showConfirmDialog(
-                        this,
-                        "Ви впевнені, що хочете видалити це завантаження?",
-                        "Підтвердження видалення",
-                        JOptionPane.YES_NO_OPTION
-                );
-
-                if (confirm == JOptionPane.YES_OPTION) {
-                    DownloadTask task = activeTasks.get(taskId);
-                    DownloadCommand deleteCommand = new DeleteDownloadCommand(taskId, task, repository, activeTasks);
-                    deleteCommand.execute();
-
-                    refreshTable();
-                }
-            } else {
-                JOptionPane.showMessageDialog(this, "Виберіть рядок для видалення.");
-            }
-        });
-
-        refreshTable();
-
-        // Запускаємо таймер, який кожні 500 мс буде оновлювати байти в таблиці
-        Timer timer = new Timer(500, e -> updateProgressInTable());
-        timer.start();
+        updateUndoButton();
     }
 
-    public void refreshTable() {
-        tableModel.setRowCount(0);
-        List<DownloadTask> tasks = repository.getAll();
-        for (DownloadTask task : tasks) {
-            tableModel.addRow(new Object[]{
-                    task.getTaskId(),
-                    task.getUrl(),
-                    task.getSavePath(),
-                    task.getDownloadedBytes(),
-                    task.getStatus()
-            });
+    private void onAdd() {
+        AddTaskDialog dialog = new AddTaskDialog(this);
+        dialog.setVisible(true);
+        if (!dialog.isConfirmed()) {
+            return;
+        }
+        try {
+            history.execute(new StartDownloadCommand(manager, dialog.getUrl(), dialog.getSavePath()));
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, "Не вдалося додати завантаження: " + ex.getMessage(),
+                    "Помилка", JOptionPane.ERROR_MESSAGE);
+        }
+        updateUndoButton();
+    }
+
+    private void onPause() {
+        DownloadTask task = selectedTask("Виберіть рядок для паузи.");
+        if (task == null) {
+            return;
+        }
+        if (!task.getStatus().canPause()) {
+            JOptionPane.showMessageDialog(this, "Це завантаження не активне.");
+            return;
+        }
+        history.execute(new PauseDownloadCommand(manager, task));
+        updateUndoButton();
+    }
+
+    private void onResume() {
+        DownloadTask task = selectedTask("Виберіть рядок для відновлення.");
+        if (task == null) {
+            return;
+        }
+        if (!task.getStatus().canResume()) {
+            JOptionPane.showMessageDialog(this, "Продовжити можна лише завантаження на паузі або з помилкою.");
+            return;
+        }
+        ResumeDownloadCommand command = new ResumeDownloadCommand(manager, task);
+        history.execute(command);
+        if (!command.isSuccessful()) {
+            JOptionPane.showMessageDialog(this, "Завантаження ще зупиняється, спробуйте за мить.");
+        }
+        updateUndoButton();
+    }
+
+    private void onDelete() {
+        DownloadTask task = selectedTask("Виберіть рядок для видалення.");
+        if (task == null) {
+            return;
+        }
+        String[] options = {"Тільки запис", "Запис і файл (без скасування)", "Скасувати"};
+        int choice = JOptionPane.showOptionDialog(this,
+                "Видалити завантаження \"" + FileNames.nameOf(task.getSavePath()) + "\"?",
+                "Підтвердження видалення",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                null, options, options[0]);
+        if (choice == 0 || choice == 1) {
+            history.execute(new DeleteDownloadCommand(manager, task, choice == 1));
+            updateUndoButton();
         }
     }
 
-    private void updateProgressInTable() {
-        for (int i = 0; i < tableModel.getRowCount(); i++) {
-            int taskId = (int) tableModel.getValueAt(i, 0);
-
-            if (activeTasks.containsKey(taskId)) {
-                DownloadTask task = activeTasks.get(taskId);
-                String currentStatus = task.getStatus();
-
-                tableModel.setValueAt(task.getDownloadedBytes(), i, 3);
-                tableModel.setValueAt(currentStatus, i, 4);
-
-                if ("Completed".equals(currentStatus) || "Error".equals(currentStatus)) {
-                    repository.update(taskId, task.getDownloadedBytes(), currentStatus);
-                    activeTasks.remove(taskId);
-                }
-            }
+    private void onUndo() {
+        if (!history.canUndo()) {
+            return;
         }
+        String description = history.peekDescription();
+        if (!history.undo()) {
+            JOptionPane.showMessageDialog(this,
+                    "Не вдалося скасувати: " + description + ". Стан завантаження вже змінився.");
+        }
+        updateUndoButton();
     }
 
-    public static void main(String[] args) {
-        DatabaseContext context = new DatabaseContext();
-        DownloadRepository repo = new DownloadRepository(context);
-        SwingUtilities.invokeLater(() -> new MainWindow(repo).setVisible(true));
+    private void updateUndoButton() {
+        undoButton.setEnabled(history.canUndo());
+        undoButton.setToolTipText(history.canUndo() ? "Скасувати: " + history.peekDescription() + " (Ctrl+Z)" : null);
+    }
+
+    private DownloadTask selectedTask(String hint) {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, hint);
+            return null;
+        }
+        return tableModel.getTaskAt(table.convertRowIndexToModel(row));
+    }
+
+    private static class ProgressRenderer extends JProgressBar implements TableCellRenderer {
+        ProgressRenderer() {
+            super(0, 100);
+            setStringPainted(true);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            int percent = value instanceof Integer i ? i : -1;
+            if (percent < 0) {
+                setValue(0);
+                setString("—");
+            } else {
+                setValue(percent);
+                setString(percent + "%");
+            }
+            return this;
+        }
     }
 }

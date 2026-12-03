@@ -1,29 +1,37 @@
 package com.example.command;
 
-import com.example.repository.DownloadRepository;
 import com.example.model.DownloadTask;
-
-import java.util.Map;
+import com.example.service.DownloadManager;
+import com.example.util.FileNames;
 
 public class DeleteDownloadCommand implements DownloadCommand {
-    private final int taskId;
+    private final DownloadManager manager;
     private final DownloadTask task;
-    private final DownloadRepository repository;
-    private final Map<Integer, DownloadTask> activeTasks;
+    private final boolean deleteFile;
 
-    public DeleteDownloadCommand(int taskId, DownloadTask task, DownloadRepository repository, Map<Integer, DownloadTask> activeTasks) {
-        this.taskId = taskId;
+    public DeleteDownloadCommand(DownloadManager manager, DownloadTask task, boolean deleteFile) {
+        this.manager = manager;
         this.task = task;
-        this.repository = repository;
-        this.activeTasks = activeTasks;
+        this.deleteFile = deleteFile;
     }
 
     @Override
     public void execute() {
-        if (task != null) {
-            task.pauseTask();
-            activeTasks.remove(taskId);
-        }
-        repository.delete(taskId);
+        manager.remove(task.getId(), deleteFile);
+    }
+
+    @Override
+    public boolean isUndoable() {
+        return !deleteFile;
+    }
+
+    @Override
+    public boolean undo() {
+        return !deleteFile && manager.restore(task);
+    }
+
+    @Override
+    public String getDescription() {
+        return "Видалення «" + FileNames.nameOf(task.getSavePath()) + "»";
     }
 }

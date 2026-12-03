@@ -1,29 +1,37 @@
 package com.example.command;
 
-import com.example.repository.DownloadRepository;
 import com.example.model.DownloadTask;
-
-import java.util.Map;
+import com.example.service.DownloadManager;
+import com.example.util.FileNames;
 
 public class PauseDownloadCommand implements DownloadCommand {
+    private final DownloadManager manager;
     private final DownloadTask task;
-    private final DownloadRepository repository;
-    private final Map<Integer, DownloadTask> activeTasks;
+    private boolean paused;
 
-    public PauseDownloadCommand(DownloadTask task, DownloadRepository repository, Map<Integer, DownloadTask> activeTasks) {
+    public PauseDownloadCommand(DownloadManager manager, DownloadTask task) {
+        this.manager = manager;
         this.task = task;
-        this.repository = repository;
-        this.activeTasks = activeTasks;
     }
 
     @Override
     public void execute() {
-        if (task == null) {
-            return;
-        }
-        int taskId = task.getTaskId();
-        task.pauseTask();
-        activeTasks.remove(taskId);
-        repository.update(taskId, task.getDownloadedBytes(), task.getStatus());
+        paused = manager.pause(task.getId());
+    }
+
+    @Override
+    public boolean isUndoable() {
+        return paused;
+    }
+
+    @Override
+    public boolean undo() {
+        manager.awaitStopped(task.getId());
+        return manager.resume(task.getId());
+    }
+
+    @Override
+    public String getDescription() {
+        return "Пауза «" + FileNames.nameOf(task.getSavePath()) + "»";
     }
 }

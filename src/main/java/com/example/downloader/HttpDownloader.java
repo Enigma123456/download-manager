@@ -1,6 +1,7 @@
 package com.example.downloader;
 
 import com.example.model.DownloadTask;
+import com.example.util.ErrorMessages;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -87,7 +88,7 @@ public class HttpDownloader extends AbstractDownloader {
             }
 
             c.disconnect();
-            throw new IOException("Сервер повернув HTTP " + code);
+            throw new IOException(ErrorMessages.http(code));
         }
     }
 
@@ -128,7 +129,7 @@ public class HttpDownloader extends AbstractDownloader {
         disconnectQuietly();
     }
 
-    //допоміжні методи
+    // ---------------- допоміжні методи ----------------
 
     private long resolveStartOffset() throws IOException {
         if (task.getDownloadedBytes() <= 0) {
