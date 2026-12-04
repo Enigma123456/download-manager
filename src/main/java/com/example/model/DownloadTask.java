@@ -11,6 +11,7 @@ public class DownloadTask {
     private volatile DownloadStatus status;
     private volatile String errorMessage;
     private volatile double speedBytesPerSec;
+    private volatile DownloadPriority priority = DownloadPriority.NORMAL;
 
     public DownloadTask(String url, String savePath) {
         this.url = url;
@@ -49,6 +50,9 @@ public class DownloadTask {
 
     public double getSpeedBytesPerSec() { return speedBytesPerSec; }
     public void setSpeedBytesPerSec(double speed) { this.speedBytesPerSec = speed; }
+
+    public DownloadPriority getPriority() { return priority; }
+    public void setPriority(DownloadPriority priority) { this.priority = priority; }
 
     public int getProgressPercent() {
         long total = totalBytes;

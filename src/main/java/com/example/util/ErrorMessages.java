@@ -15,7 +15,9 @@ public final class ErrorMessages {
 
     public static String describe(Throwable e) {
         if (e instanceof SocketTimeoutException) {
-            return "Сервер не відповідає (вичерпано час очікування)";
+            return lower(e.getMessage()).contains("connect")
+                    ? "Не вдалося підключитися до сервера (вичерпано час очікування)"
+                    : "Сервер перестав передавати дані (з'єднання зависло)";
         }
         if (e instanceof UnknownHostException) {
             return "Не вдалося знайти сервер, перевірте адресу та інтернет-з'єднання";

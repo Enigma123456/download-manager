@@ -7,4 +7,5 @@ public interface DownloadListener {
     default void onTaskRemoved(DownloadTask task) {}
     default void onProgress(DownloadTask task) {}
     default void onStatusChanged(DownloadTask task) {}
+    default void onTaskUpdated(DownloadTask task) {}
 }

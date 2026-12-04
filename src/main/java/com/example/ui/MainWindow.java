@@ -1,11 +1,14 @@
 package com.example.ui;
 
+import com.example.command.ChangePriorityCommand;
 import com.example.command.CommandHistory;
 import com.example.command.DeleteDownloadCommand;
 import com.example.command.PauseDownloadCommand;
 import com.example.command.ResumeDownloadCommand;
 import com.example.command.StartDownloadCommand;
+import com.example.model.DownloadPriority;
 import com.example.model.DownloadTask;
+import com.example.service.AppSettings;
 import com.example.service.DownloadManager;
 import com.example.util.FileNames;
 
@@ -20,19 +23,21 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-/** Головне вікно. Містить лише відображення: уся логіка живе в DownloadManager і командах. */
+
 public class MainWindow extends JFrame {
     private final DownloadManager manager;
     private final CommandHistory history = new CommandHistory();
     private final DownloadTableModel tableModel;
     private final JTable table;
     private final JButton undoButton = new JButton("Скасувати");
+    private final AppSettings settings = new AppSettings();
+    private final JSpinner limitSpinner = new JSpinner(new SpinnerNumberModel(0, 0, 10_000_000, 100));
 
     public MainWindow(DownloadManager manager) {
         this.manager = manager;
 
         setTitle("Download Manager");
-        setSize(1000, 400);
+        setSize(1150, 420);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -53,7 +58,8 @@ public class MainWindow extends JFrame {
         table.getColumnModel().getColumn(DownloadTableModel.COL_SIZE).setPreferredWidth(80);
         table.getColumnModel().getColumn(DownloadTableModel.COL_PROGRESS).setPreferredWidth(120);
         table.getColumnModel().getColumn(DownloadTableModel.COL_SPEED).setPreferredWidth(90);
-        table.getColumnModel().getColumn(DownloadTableModel.COL_STATUS).setPreferredWidth(220);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_PRIORITY).setPreferredWidth(90);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_STATUS).setPreferredWidth(250);
 
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.getViewport().addMouseListener(new MouseAdapter() {
@@ -68,20 +74,26 @@ public class MainWindow extends JFrame {
         JButton pauseButton = new JButton("Пауза");
         JButton resumeButton = new JButton("Продовжити");
         JButton deleteButton = new JButton("Видалити");
+        JButton priorityButton = new JButton("Пріоритет");
 
         JPanel bottomPanel = new JPanel();
         bottomPanel.add(addButton);
         bottomPanel.add(pauseButton);
         bottomPanel.add(resumeButton);
         bottomPanel.add(deleteButton);
+        bottomPanel.add(priorityButton);
         bottomPanel.add(Box.createHorizontalStrut(30));
         bottomPanel.add(undoButton);
+        bottomPanel.add(Box.createHorizontalStrut(30));
+        bottomPanel.add(new JLabel("Ліміт швидкості, КБ/с (0 = без обмежень):"));
+        bottomPanel.add(limitSpinner);
         add(bottomPanel, BorderLayout.SOUTH);
 
         addButton.addActionListener(e -> onAdd());
         pauseButton.addActionListener(e -> onPause());
         resumeButton.addActionListener(e -> onResume());
         deleteButton.addActionListener(e -> onDelete());
+        priorityButton.addActionListener(e -> onPriority(priorityButton));
         undoButton.addActionListener(e -> onUndo());
 
         // Гаряча клавіша Ctrl+Z
@@ -94,7 +106,37 @@ public class MainWindow extends JFrame {
             }
         });
 
+        // Ліміт швидкості: відновлюємо збережене значення і застосовання зміни одразу
+        limitSpinner.setValue(settings.getSpeedLimitKb());
+        applySpeedLimit();
+        limitSpinner.addChangeListener(e -> applySpeedLimit());
+
         updateUndoButton();
+    }
+
+    private void applySpeedLimit() {
+        int kilobytes = (Integer) limitSpinner.getValue();
+        manager.setGlobalSpeedLimit(kilobytes * 1024L);
+        settings.setSpeedLimitKb(kilobytes);
+    }
+
+    private void onPriority(Component anchor) {
+        DownloadTask task = selectedTask("Виберіть рядок, щоб змінити пріоритет.");
+        if (task == null) {
+            return;
+        }
+        JPopupMenu menu = new JPopupMenu();
+        ButtonGroup group = new ButtonGroup();
+        for (DownloadPriority priority : DownloadPriority.values()) {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(priority.getDisplayName(), priority == task.getPriority());
+            item.addActionListener(e -> {
+                history.execute(new ChangePriorityCommand(manager, task, priority));
+                updateUndoButton();
+            });
+            group.add(item);
+            menu.add(item);
+        }
+        menu.show(anchor, 0, -menu.getPreferredSize().height);
     }
 
     private void onAdd() {

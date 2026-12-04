@@ -2,6 +2,7 @@ package com.example.service;
 
 import com.example.downloader.AbstractDownloader;
 import com.example.downloader.HttpDownloader;
+import com.example.model.DownloadPriority;
 import com.example.model.DownloadStatus;
 import com.example.model.DownloadTask;
 import com.example.observer.DownloadListener;
@@ -32,10 +33,12 @@ public class DownloadManager {
     }
 
     private static final class ActiveDownload {
+        final DownloadTask task;
         final AbstractDownloader downloader;
         final CountDownLatch done = new CountDownLatch(1);
 
-        ActiveDownload(AbstractDownloader downloader) {
+        ActiveDownload(DownloadTask task, AbstractDownloader downloader) {
+            this.task = task;
             this.downloader = downloader;
         }
     }
@@ -55,6 +58,7 @@ public class DownloadManager {
     private final Map<Integer, ActiveDownload> active = new ConcurrentHashMap<>();
     private final Map<Integer, Long> lastPersist = new ConcurrentHashMap<>();
     private final List<DownloadListener> listeners = new CopyOnWriteArrayList<>();
+    private volatile long globalSpeedLimit;      // байт/с, 0 = без обмежень
 
     private final AbstractDownloader.Callback callback = new AbstractDownloader.Callback() {
         @Override
@@ -65,6 +69,11 @@ public class DownloadManager {
         @Override
         public void onFinished(DownloadTask task) {
             handleFinished(task);
+        }
+
+        @Override
+        public long speedLimitFor(DownloadTask task) {
+            return getSpeedShare(task);
         }
     };
 
@@ -211,6 +220,38 @@ public class DownloadManager {
         fire(l -> l.onTaskRemoved(task));
     }
 
+    // ---------------- Швидкість і пріоритети ----------------
+
+    public void setGlobalSpeedLimit(long bytesPerSec) {
+        this.globalSpeedLimit = Math.max(0, bytesPerSec);
+    }
+
+    public long getGlobalSpeedLimit() {
+        return globalSpeedLimit;
+    }
+
+    public long getSpeedShare(DownloadTask task) {
+        long limit = globalSpeedLimit;
+        if (limit <= 0) {
+            return 0;
+        }
+        long totalWeight = 0;
+        for (ActiveDownload entry : active.values()) {
+            totalWeight += entry.task.getPriority().getWeight();
+        }
+        long ownWeight = task.getPriority().getWeight();
+        if (totalWeight < ownWeight) {
+            totalWeight = ownWeight;
+        }
+        return Math.max(1024, limit * ownWeight / totalWeight);
+    }
+
+    public void setPriority(DownloadTask task, DownloadPriority priority) {
+        task.setPriority(priority);
+        repository.updatePriority(task.getId(), priority);
+        fire(l -> l.onTaskUpdated(task));
+    }
+
     public void shutdown() {
         List<ActiveDownload> running = new ArrayList<>(active.values());
         for (ActiveDownload entry : running) {
@@ -225,7 +266,7 @@ public class DownloadManager {
     // ---------------- Внутрішня логіка ----------------
 
     private boolean startDownload(DownloadTask task) {
-        ActiveDownload entry = new ActiveDownload(downloaderFactory.create(task, callback));
+        ActiveDownload entry = new ActiveDownload(task, downloaderFactory.create(task, callback));
         if (active.putIfAbsent(task.getId(), entry) != null) {
             return false;
         }

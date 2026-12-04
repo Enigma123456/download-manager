@@ -114,6 +114,7 @@ public class HttpDownloader extends AbstractDownloader {
             while (!isStopRequested() && (read = in.read(buffer)) != -1) {
                 out.write(buffer, 0, read);
                 task.addDownloadedBytes(read);
+                throttle(read);
                 reportProgress();
             }
         }

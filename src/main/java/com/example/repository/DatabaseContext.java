@@ -30,6 +30,7 @@ public class DatabaseContext {
                 save_path VARCHAR(255) NOT NULL,
                 downloaded_bytes INTEGER DEFAULT 0,
                 total_bytes INTEGER DEFAULT -1,
+                priority VARCHAR(10) DEFAULT 'NORMAL',
                 status VARCHAR(20) DEFAULT 'PAUSED',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
@@ -39,6 +40,7 @@ public class DatabaseContext {
              Statement stmt = conn.createStatement()) {
             stmt.execute(createTableSQL);
             ensureColumn(conn, "total_bytes", "INTEGER DEFAULT -1");
+            ensureColumn(conn, "priority", "VARCHAR(10) DEFAULT 'NORMAL'");
         } catch (SQLException e) {
             System.err.println("Помилка при створенні бази даних: " + e.getMessage());
         }

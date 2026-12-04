@@ -9,6 +9,10 @@ public abstract class AbstractDownloader implements Runnable {
     public interface Callback {
         void onProgress(DownloadTask task);
         void onFinished(DownloadTask task);
+
+        default long speedLimitFor(DownloadTask task) {
+            return 0;
+        }
     }
 
     private static final long PROGRESS_INTERVAL_MS = 250;
@@ -19,6 +23,9 @@ public abstract class AbstractDownloader implements Runnable {
 
     private long lastReportNanos;
     private long lastReportBytes;
+
+    private long throttleWindowStart;
+    private long throttleWindowBytes;
 
     protected AbstractDownloader(DownloadTask task, Callback callback) {
         this.task = task;
@@ -91,6 +98,32 @@ public abstract class AbstractDownloader implements Runnable {
 
     protected final boolean isStopRequested() {
         return stopRequested;
+    }
+
+    protected final void throttle(int bytes) {
+        long limit = callback.speedLimitFor(task);
+        if (limit <= 0) {
+            throttleWindowStart = 0;
+            return;
+        }
+        long now = System.nanoTime();
+        if (throttleWindowStart == 0 || now - throttleWindowStart > 1_000_000_000L) {
+            throttleWindowStart = now;
+            throttleWindowBytes = 0;
+        }
+        throttleWindowBytes += bytes;
+        long expectedNanos = throttleWindowBytes * 1_000_000_000L / limit;
+        long sleepNanos = expectedNanos - (now - throttleWindowStart);
+        while (sleepNanos > 0 && !stopRequested) {
+            long slice = Math.min(sleepNanos, 50_000_000L);
+            try {
+                Thread.sleep(slice / 1_000_000L, (int) (slice % 1_000_000L));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            sleepNanos -= slice;
+        }
     }
 
     protected final void reportProgress() {
