@@ -43,10 +43,26 @@ public class DatabaseContext {
             );
         """;
 
+        String createStatsSQL = """
+            CREATE TABLE IF NOT EXISTS DownloadStats (
+                stat_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                file_name VARCHAR(255),
+                url VARCHAR(500),
+                host VARCHAR(255),
+                bytes INTEGER DEFAULT 0,
+                transferred_bytes INTEGER DEFAULT 0,
+                duration_ms INTEGER DEFAULT 0,
+                avg_speed REAL DEFAULT 0,
+                result VARCHAR(10) NOT NULL,
+                finished_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        """;
+
         try (Connection conn = connect();
              Statement stmt = conn.createStatement()) {
             stmt.execute(createTableSQL);
             stmt.execute(createSettingsSQL);
+            stmt.execute(createStatsSQL);
             ensureColumn(conn, "total_bytes", "INTEGER DEFAULT -1");
             ensureColumn(conn, "priority", "VARCHAR(10) DEFAULT 'NORMAL'");
         } catch (SQLException e) {

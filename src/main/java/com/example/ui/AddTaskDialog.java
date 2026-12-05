@@ -4,14 +4,13 @@ import com.example.util.UrlValidator;
 
 import javax.swing.*;
 import java.awt.*;
-import java.nio.file.Path;
 
 public class AddTaskDialog extends JDialog {
     private final JTextField urlField;
     private final JTextField pathField;
     private boolean confirmed = false;
 
-    public AddTaskDialog(JFrame parent) {
+    public AddTaskDialog(JFrame parent, String initialDirectory) {
         super(parent, "Додати нове завантаження", true);
         setSize(560, 190);
         setLocationRelativeTo(parent);
@@ -25,7 +24,7 @@ public class AddTaskDialog extends JDialog {
         inputPanel.add(urlField);
 
         inputPanel.add(new JLabel("Папка збереження:"));
-        pathField = new JTextField(Path.of(System.getProperty("user.home"), "Downloads").toString());
+        pathField = new JTextField(initialDirectory);
         JButton browseButton = new JButton("Огляд...");
         browseButton.addActionListener(e -> chooseDirectory());
         JPanel pathPanel = new JPanel(new BorderLayout(5, 0));

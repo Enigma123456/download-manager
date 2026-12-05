@@ -8,6 +8,7 @@ import com.example.command.ResumeDownloadCommand;
 import com.example.command.StartDownloadCommand;
 import com.example.model.DownloadPriority;
 import com.example.model.DownloadTask;
+import com.example.repository.StatisticsRepository;
 import com.example.service.AppSettings;
 import com.example.service.DownloadManager;
 import com.example.util.FileNames;
@@ -23,7 +24,6 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-/** Головне вікно. Містить лише відображення: уся логіка живе в DownloadManager і командах. */
 public class MainWindow extends JFrame {
     private final DownloadManager manager;
     private final CommandHistory history = new CommandHistory();
@@ -31,13 +31,15 @@ public class MainWindow extends JFrame {
     private final JTable table;
     private final JButton undoButton = new JButton("Скасувати");
     private final AppSettings settings;
+    private final StatisticsRepository statistics;
     private final JSpinner limitSpinner = new JSpinner(new SpinnerNumberModel(0, 0, 10_000_000, 100));
     private final JSpinner segmentsSpinner = new JSpinner(
             new SpinnerNumberModel(AppSettings.DEFAULT_SEGMENTS, 1, AppSettings.MAX_SEGMENTS, 1));
 
-    public MainWindow(DownloadManager manager, AppSettings settings) {
+    public MainWindow(DownloadManager manager, AppSettings settings, StatisticsRepository statistics) {
         this.manager = manager;
         this.settings = settings;
+        this.statistics = statistics;
 
         setTitle("Download Manager");
         setSize(1300, 420);
@@ -79,6 +81,7 @@ public class MainWindow extends JFrame {
         JButton resumeButton = new JButton("Продовжити");
         JButton deleteButton = new JButton("Видалити");
         JButton priorityButton = new JButton("Пріоритет");
+        JButton statisticsButton = new JButton("Статистика");
 
         JPanel bottomPanel = new JPanel();
         bottomPanel.add(addButton);
@@ -88,6 +91,7 @@ public class MainWindow extends JFrame {
         bottomPanel.add(priorityButton);
         bottomPanel.add(Box.createHorizontalStrut(30));
         bottomPanel.add(undoButton);
+        bottomPanel.add(statisticsButton);
         bottomPanel.add(Box.createHorizontalStrut(30));
         bottomPanel.add(new JLabel("Ліміт швидкості, КБ/с (0 = без обмежень):"));
         bottomPanel.add(limitSpinner);
@@ -102,6 +106,7 @@ public class MainWindow extends JFrame {
         deleteButton.addActionListener(e -> onDelete());
         priorityButton.addActionListener(e -> onPriority(priorityButton));
         undoButton.addActionListener(e -> onUndo());
+        statisticsButton.addActionListener(e -> new StatisticsDialog(this, statistics).setVisible(true));
 
         // Гаряча клавіша Ctrl+Z
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
@@ -151,11 +156,12 @@ public class MainWindow extends JFrame {
     }
 
     private void onAdd() {
-        AddTaskDialog dialog = new AddTaskDialog(this);
+        AddTaskDialog dialog = new AddTaskDialog(this, settings.getDownloadDir());
         dialog.setVisible(true);
         if (!dialog.isConfirmed()) {
             return;
         }
+        settings.setDownloadDir(dialog.getSavePath());      // запам'ятовуємо останню папку
         try {
             history.execute(new StartDownloadCommand(manager, dialog.getUrl(), dialog.getSavePath()));
         } catch (RuntimeException ex) {
@@ -229,7 +235,6 @@ public class MainWindow extends JFrame {
         undoButton.setToolTipText(history.canUndo() ? "Скасувати: " + history.peekDescription() + " (Ctrl+Z)" : null);
     }
 
-    /** Повертає вибране завдання або показує підказку, якщо нічого не вибрано. */
     private DownloadTask selectedTask(String hint) {
         int row = table.getSelectedRow();
         if (row < 0) {
@@ -239,7 +244,6 @@ public class MainWindow extends JFrame {
         return tableModel.getTaskAt(table.convertRowIndexToModel(row));
     }
 
-    /** Малює прогрес-бар у клітинці таблиці. */
     private static class ProgressRenderer extends JProgressBar implements TableCellRenderer {
         ProgressRenderer() {
             super(0, 100);

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 2,
+  "name": "Download Manager",
+  "version": "1.0",
+  "description": "Передає завантаження браузера програмі Download Manager.",
+  "permissions": ["downloads", "contextMenus", "http://127.0.0.1:48151/*"],
+  "background": { "scripts": ["background.js"] },
+  "browser_specific_settings": {
+    "gecko": { "id": "download-manager@coursework.local" }
+  }
+}
