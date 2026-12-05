@@ -1,17 +1,34 @@
 package com.example.service;
 
-import java.util.prefs.Preferences;
+import com.example.repository.SettingsRepository;
 
 public class AppSettings {
-    private static final String KEY_SPEED_LIMIT_KB = "speedLimitKb";
+    static final String KEY_SPEED_LIMIT_KB = "speed_limit_kb";
+    static final String KEY_SEGMENTS = "segments_per_file";
 
-    private final Preferences preferences = Preferences.userNodeForPackage(AppSettings.class);
+    public static final int DEFAULT_SEGMENTS = 4;
+    public static final int MAX_SEGMENTS = 8;
+
+    private final SettingsRepository repository;
+
+    public AppSettings(SettingsRepository repository) {
+        this.repository = repository;
+    }
 
     public int getSpeedLimitKb() {
-        return preferences.getInt(KEY_SPEED_LIMIT_KB, 0);
+        return Math.max(0, repository.getInt(KEY_SPEED_LIMIT_KB, 0));
     }
 
     public void setSpeedLimitKb(int kilobytesPerSec) {
-        preferences.putInt(KEY_SPEED_LIMIT_KB, kilobytesPerSec);
+        repository.setInt(KEY_SPEED_LIMIT_KB, Math.max(0, kilobytesPerSec));
+    }
+
+    public int getSegmentCount() {
+        int value = repository.getInt(KEY_SEGMENTS, DEFAULT_SEGMENTS);
+        return Math.max(1, Math.min(MAX_SEGMENTS, value));
+    }
+
+    public void setSegmentCount(int count) {
+        repository.setInt(KEY_SEGMENTS, Math.max(1, Math.min(MAX_SEGMENTS, count)));
     }
 }

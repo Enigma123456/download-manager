@@ -36,9 +36,17 @@ public class DatabaseContext {
             );
         """;
 
+        String createSettingsSQL = """
+            CREATE TABLE IF NOT EXISTS Settings (
+                setting_key VARCHAR(50) PRIMARY KEY,
+                setting_value VARCHAR(255)
+            );
+        """;
+
         try (Connection conn = connect();
              Statement stmt = conn.createStatement()) {
             stmt.execute(createTableSQL);
+            stmt.execute(createSettingsSQL);
             ensureColumn(conn, "total_bytes", "INTEGER DEFAULT -1");
             ensureColumn(conn, "priority", "VARCHAR(10) DEFAULT 'NORMAL'");
         } catch (SQLException e) {

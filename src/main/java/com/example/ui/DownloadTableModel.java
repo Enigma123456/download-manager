@@ -69,6 +69,8 @@ public class DownloadTableModel extends AbstractTableModel implements DownloadLi
             case COL_PRIORITY -> task.getPriority().getDisplayName();
             case COL_STATUS -> task.getStatus() == DownloadStatus.ERROR && task.getErrorMessage() != null
                     ? task.getStatus().getDisplayName() + ": " + task.getErrorMessage()
+                    : task.getStatus() == DownloadStatus.DOWNLOADING && task.getConnections() > 1
+                    ? task.getStatus().getDisplayName() + " (з'єднань: " + task.getConnections() + ")"
                     : task.getStatus().getDisplayName();
             default -> "";
         };

@@ -24,6 +24,7 @@ public abstract class AbstractDownloader implements Runnable {
     private long lastReportNanos;
     private long lastReportBytes;
 
+    private final Object throttleLock = new Object();
     private long throttleWindowStart;
     private long throttleWindowBytes;
 
@@ -37,6 +38,7 @@ public abstract class AbstractDownloader implements Runnable {
     @Override
     public final void run() {
         task.setErrorMessage(null);
+        task.setConnections(1);
         try {
             connect();
             if (!stopRequested) {
@@ -102,18 +104,22 @@ public abstract class AbstractDownloader implements Runnable {
 
     protected final void throttle(int bytes) {
         long limit = callback.speedLimitFor(task);
-        if (limit <= 0) {
-            throttleWindowStart = 0;
-            return;
+        long sleepNanos = 0;
+
+        synchronized (throttleLock) {
+            if (limit <= 0) {
+                throttleWindowStart = 0;    // ліміт зняли: наступного разу почнемо нове вікно
+            } else {
+                long now = System.nanoTime();
+                if (throttleWindowStart == 0 || now - throttleWindowStart > 1_000_000_000L) {
+                    throttleWindowStart = now;
+                    throttleWindowBytes = 0;
+                }
+                throttleWindowBytes += bytes;
+                long expectedNanos = throttleWindowBytes * 1_000_000_000L / limit;
+                sleepNanos = expectedNanos - (now - throttleWindowStart);
+            }
         }
-        long now = System.nanoTime();
-        if (throttleWindowStart == 0 || now - throttleWindowStart > 1_000_000_000L) {
-            throttleWindowStart = now;
-            throttleWindowBytes = 0;
-        }
-        throttleWindowBytes += bytes;
-        long expectedNanos = throttleWindowBytes * 1_000_000_000L / limit;
-        long sleepNanos = expectedNanos - (now - throttleWindowStart);
         while (sleepNanos > 0 && !stopRequested) {
             long slice = Math.min(sleepNanos, 50_000_000L);
             try {

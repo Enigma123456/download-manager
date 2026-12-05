@@ -141,23 +141,27 @@ public class HttpDownloader extends AbstractDownloader {
     }
 
     private HttpURLConnection open(URL url, long offset) throws IOException {
+        return open(url, offset > 0 ? "bytes=" + offset + "-" : null);
+    }
+
+    HttpURLConnection open(URL url, String rangeHeader) throws IOException {
         HttpURLConnection c = (HttpURLConnection) url.openConnection();
         c.setConnectTimeout(TIMEOUT_MS);
         c.setReadTimeout(TIMEOUT_MS);
         c.setInstanceFollowRedirects(false);
         c.setRequestProperty("User-Agent", "DownloadManager/1.0");
         c.setRequestProperty("Accept-Encoding", "identity");
-        if (offset > 0) {
-            c.setRequestProperty("Range", "bytes=" + offset + "-");
+        if (rangeHeader != null) {
+            c.setRequestProperty("Range", rangeHeader);
         }
         return c;
     }
 
-    private static boolean isRedirect(int code) {
+    static boolean isRedirect(int code) {
         return code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
     }
 
-    private static URL toUrl(String text) throws IOException {
+    static URL toUrl(String text) throws IOException {
         try {
             URI uri = URI.create(text.trim());
             String scheme = uri.getScheme();
@@ -170,7 +174,7 @@ public class HttpDownloader extends AbstractDownloader {
         }
     }
 
-    private static URL resolve(URL base, String location) throws IOException {
+    static URL resolve(URL base, String location) throws IOException {
         try {
             return toUrl(base.toURI().resolve(location).toString());
         } catch (URISyntaxException | IllegalArgumentException e) {
@@ -178,13 +182,14 @@ public class HttpDownloader extends AbstractDownloader {
         }
     }
 
-    private static long totalFromContentRange(String header) {
+    static long totalFromContentRange(String header) {
         if (header != null) {
             int slash = header.lastIndexOf('/');
             if (slash >= 0) {
                 try {
                     return Long.parseLong(header.substring(slash + 1).trim());
                 } catch (NumberFormatException ignored) {
+                    // розмір невідомий ("*")
                 }
             }
         }

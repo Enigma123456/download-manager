@@ -8,6 +8,7 @@ import com.example.model.DownloadTask;
 import com.example.observer.DownloadListener;
 import com.example.repository.DownloadRepository;
 import com.example.util.FileNames;
+import com.example.util.PartFiles;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -212,7 +213,9 @@ public class DownloadManager {
 
         if (deleteFile) {
             try {
-                Files.deleteIfExists(Path.of(task.getSavePath()));
+                Path target = Path.of(task.getSavePath());
+                Files.deleteIfExists(target);
+                PartFiles.deleteAll(target);
             } catch (IOException e) {
                 System.err.println("Не вдалося видалити файл: " + e.getMessage());
             }

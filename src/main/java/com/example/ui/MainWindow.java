@@ -23,24 +23,28 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-
+/** Головне вікно. Містить лише відображення: уся логіка живе в DownloadManager і командах. */
 public class MainWindow extends JFrame {
     private final DownloadManager manager;
     private final CommandHistory history = new CommandHistory();
     private final DownloadTableModel tableModel;
     private final JTable table;
     private final JButton undoButton = new JButton("Скасувати");
-    private final AppSettings settings = new AppSettings();
+    private final AppSettings settings;
     private final JSpinner limitSpinner = new JSpinner(new SpinnerNumberModel(0, 0, 10_000_000, 100));
+    private final JSpinner segmentsSpinner = new JSpinner(
+            new SpinnerNumberModel(AppSettings.DEFAULT_SEGMENTS, 1, AppSettings.MAX_SEGMENTS, 1));
 
-    public MainWindow(DownloadManager manager) {
+    public MainWindow(DownloadManager manager, AppSettings settings) {
         this.manager = manager;
+        this.settings = settings;
 
         setTitle("Download Manager");
-        setSize(1150, 420);
+        setSize(1300, 420);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
+        // Перед виходом зупиняємо потоки, щоб прогрес устиг зберегтися в БД
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
@@ -87,6 +91,9 @@ public class MainWindow extends JFrame {
         bottomPanel.add(Box.createHorizontalStrut(30));
         bottomPanel.add(new JLabel("Ліміт швидкості, КБ/с (0 = без обмежень):"));
         bottomPanel.add(limitSpinner);
+        bottomPanel.add(Box.createHorizontalStrut(15));
+        bottomPanel.add(new JLabel("З'єднань на файл:"));
+        bottomPanel.add(segmentsSpinner);
         add(bottomPanel, BorderLayout.SOUTH);
 
         addButton.addActionListener(e -> onAdd());
@@ -106,10 +113,14 @@ public class MainWindow extends JFrame {
             }
         });
 
-        // Ліміт швидкості: відновлюємо збережене значення і застосовання зміни одразу
+        // Ліміт швидкості: відновлюємо збережене значення і застосовуємо зміни одразу
         limitSpinner.setValue(settings.getSpeedLimitKb());
         applySpeedLimit();
         limitSpinner.addChangeListener(e -> applySpeedLimit());
+
+        // Кількість з'єднань на файл діє на нові завантаження і на докачування без частин
+        segmentsSpinner.setValue(settings.getSegmentCount());
+        segmentsSpinner.addChangeListener(e -> settings.setSegmentCount((Integer) segmentsSpinner.getValue()));
 
         updateUndoButton();
     }
@@ -218,6 +229,7 @@ public class MainWindow extends JFrame {
         undoButton.setToolTipText(history.canUndo() ? "Скасувати: " + history.peekDescription() + " (Ctrl+Z)" : null);
     }
 
+    /** Повертає вибране завдання або показує підказку, якщо нічого не вибрано. */
     private DownloadTask selectedTask(String hint) {
         int row = table.getSelectedRow();
         if (row < 0) {
@@ -227,6 +239,7 @@ public class MainWindow extends JFrame {
         return tableModel.getTaskAt(table.convertRowIndexToModel(row));
     }
 
+    /** Малює прогрес-бар у клітинці таблиці. */
     private static class ProgressRenderer extends JProgressBar implements TableCellRenderer {
         ProgressRenderer() {
             super(0, 100);
