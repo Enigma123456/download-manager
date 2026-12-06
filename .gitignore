@@ -1,5 +1,28 @@
+# IntelliJ
 .idea/
-out/
-target/
 *.iml
-manager.db
+out/
+
+# Maven
+target/
+
+# Збірка програми
+dist/
+build/
+
+# База даних (дані користувача, не код)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Тимчасові файли завантажень і збоїв
+*.part[0-9]*
+*.merge
+hs_err_pid*.log
+
+# Архіви
+*.zip
+
+# Система
+.DS_Store
