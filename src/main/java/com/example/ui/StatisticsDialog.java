@@ -19,17 +19,18 @@ public class StatisticsDialog extends JDialog {
     private final JLabel volumeLabel = new JLabel();
     private final JLabel averageLabel = new JLabel();
     private final JLabel maxLabel = new JLabel();
+    private final JLabel durationLabel = new JLabel();
     private final DefaultTableModel dailyModel = new DefaultTableModel(new String[]{"Дата", "Завантажень", "Обсяг"}, 0);
     private final DefaultTableModel hostModel = new DefaultTableModel(new String[]{"Сервер", "Завантажень", "Обсяг"}, 0);
 
     public StatisticsDialog(JFrame parent, StatisticsRepository repository) {
         super(parent, "Статистика завантажень", true);
         this.repository = repository;
-        setSize(560, 460);
+        setSize(560, 490);
         setLocationRelativeTo(parent);
         setLayout(new BorderLayout(10, 10));
 
-        JPanel summary = new JPanel(new GridLayout(5, 2, 5, 5));
+        JPanel summary = new JPanel(new GridLayout(6, 2, 5, 5));
         summary.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
         summary.add(new JLabel("Завершено завантажень:"));
         summary.add(completedLabel);
@@ -41,6 +42,8 @@ public class StatisticsDialog extends JDialog {
         summary.add(averageLabel);
         summary.add(new JLabel("Найвища швидкість:"));
         summary.add(maxLabel);
+        summary.add(new JLabel("Середній час завантаження:"));
+        summary.add(durationLabel);
         add(summary, BorderLayout.NORTH);
 
         JTabbedPane tabs = new JTabbedPane();
@@ -67,6 +70,7 @@ public class StatisticsDialog extends JDialog {
         volumeLabel.setText(Formats.bytes(summary.totalBytes()));
         averageLabel.setText(summary.durationMs() > 0 ? Formats.speed(summary.averageSpeed()) : "—");
         maxLabel.setText(summary.maxSpeed() > 0 ? Formats.speed(summary.maxSpeed()) : "—");
+        durationLabel.setText(summary.completed() > 0 ? Formats.duration(summary.averageDurationMs()) : "—");
 
         dailyModel.setRowCount(0);
         List<Daily> days = repository.getDaily(30);

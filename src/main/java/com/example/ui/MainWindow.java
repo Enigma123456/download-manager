@@ -1,6 +1,7 @@
 package com.example.ui;
 
 import com.example.command.ChangePriorityCommand;
+import com.example.command.ChangeSpeedLimitCommand;
 import com.example.command.CommandHistory;
 import com.example.command.DeleteDownloadCommand;
 import com.example.command.PauseDownloadCommand;
@@ -42,7 +43,7 @@ public class MainWindow extends JFrame {
         this.statistics = statistics;
 
         setTitle("Download Manager");
-        setSize(1300, 420);
+        setSize(1250, 430);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -65,6 +66,7 @@ public class MainWindow extends JFrame {
         table.getColumnModel().getColumn(DownloadTableModel.COL_PROGRESS).setPreferredWidth(120);
         table.getColumnModel().getColumn(DownloadTableModel.COL_SPEED).setPreferredWidth(90);
         table.getColumnModel().getColumn(DownloadTableModel.COL_PRIORITY).setPreferredWidth(90);
+        table.getColumnModel().getColumn(DownloadTableModel.COL_LIMIT).setPreferredWidth(80);
         table.getColumnModel().getColumn(DownloadTableModel.COL_STATUS).setPreferredWidth(250);
 
         JScrollPane scrollPane = new JScrollPane(table);
@@ -82,22 +84,30 @@ public class MainWindow extends JFrame {
         JButton deleteButton = new JButton("Видалити");
         JButton priorityButton = new JButton("Пріоритет");
         JButton statisticsButton = new JButton("Статистика");
+        JButton fileLimitButton = new JButton("Ліміт файлу");
 
-        JPanel bottomPanel = new JPanel();
-        bottomPanel.add(addButton);
-        bottomPanel.add(pauseButton);
-        bottomPanel.add(resumeButton);
-        bottomPanel.add(deleteButton);
-        bottomPanel.add(priorityButton);
-        bottomPanel.add(Box.createHorizontalStrut(30));
-        bottomPanel.add(undoButton);
-        bottomPanel.add(statisticsButton);
-        bottomPanel.add(Box.createHorizontalStrut(30));
-        bottomPanel.add(new JLabel("Ліміт швидкості, КБ/с (0 = без обмежень):"));
-        bottomPanel.add(limitSpinner);
-        bottomPanel.add(Box.createHorizontalStrut(15));
-        bottomPanel.add(new JLabel("З'єднань на файл:"));
-        bottomPanel.add(segmentsSpinner);
+        JPanel buttonsRow = new JPanel();
+        buttonsRow.add(addButton);
+        buttonsRow.add(pauseButton);
+        buttonsRow.add(resumeButton);
+        buttonsRow.add(deleteButton);
+        buttonsRow.add(Box.createHorizontalStrut(20));
+        buttonsRow.add(priorityButton);
+        buttonsRow.add(fileLimitButton);
+        buttonsRow.add(Box.createHorizontalStrut(20));
+        buttonsRow.add(undoButton);
+        buttonsRow.add(statisticsButton);
+
+        JPanel settingsRow = new JPanel();
+        settingsRow.add(new JLabel("Загальний ліміт швидкості, КБ/с (0 = без обмежень):"));
+        settingsRow.add(limitSpinner);
+        settingsRow.add(Box.createHorizontalStrut(20));
+        settingsRow.add(new JLabel("З'єднань на файл:"));
+        settingsRow.add(segmentsSpinner);
+
+        JPanel bottomPanel = new JPanel(new GridLayout(2, 1));
+        bottomPanel.add(buttonsRow);
+        bottomPanel.add(settingsRow);
         add(bottomPanel, BorderLayout.SOUTH);
 
         addButton.addActionListener(e -> onAdd());
@@ -105,6 +115,7 @@ public class MainWindow extends JFrame {
         resumeButton.addActionListener(e -> onResume());
         deleteButton.addActionListener(e -> onDelete());
         priorityButton.addActionListener(e -> onPriority(priorityButton));
+        fileLimitButton.addActionListener(e -> onFileLimit());
         undoButton.addActionListener(e -> onUndo());
         statisticsButton.addActionListener(e -> new StatisticsDialog(this, statistics).setVisible(true));
 
@@ -153,6 +164,23 @@ public class MainWindow extends JFrame {
             menu.add(item);
         }
         menu.show(anchor, 0, -menu.getPreferredSize().height);
+    }
+
+    private void onFileLimit() {
+        DownloadTask task = selectedTask("Виберіть рядок, щоб встановити ліміт швидкості.");
+        if (task == null) {
+            return;
+        }
+        JSpinner spinner = new JSpinner(new SpinnerNumberModel(task.getSpeedLimitKb(), 0, 10_000_000, 100));
+        JPanel panel = new JPanel(new BorderLayout(10, 5));
+        panel.add(new JLabel("Ліміт швидкості для цього файлу, КБ/с (0 = без індивідуального ліміту):"), BorderLayout.NORTH);
+        panel.add(spinner, BorderLayout.CENTER);
+        int choice = JOptionPane.showConfirmDialog(this, panel, "Ліміт файлу «" + FileNames.nameOf(task.getSavePath()) + "»",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (choice == JOptionPane.OK_OPTION) {
+            history.execute(new ChangeSpeedLimitCommand(manager, task, (Integer) spinner.getValue()));
+            updateUndoButton();
+        }
     }
 
     private void onAdd() {

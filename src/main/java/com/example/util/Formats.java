@@ -21,6 +21,21 @@ public final class Formats {
         return String.format("%.1f %s", value, UNITS[unit]);
     }
 
+    public static String duration(long millis) {
+        if (millis < 1000) {
+            return millis + " мс";
+        }
+        long seconds = Math.round(millis / 1000.0);
+        if (seconds < 60) {
+            return seconds + " с";
+        }
+        long minutes = seconds / 60;
+        if (minutes < 60) {
+            return minutes + " хв " + (seconds % 60) + " с";
+        }
+        return (minutes / 60) + " год " + (minutes % 60) + " хв";
+    }
+
     public static String speed(double bytesPerSec) {
         return bytes((long) bytesPerSec) + "/с";
     }

@@ -234,19 +234,30 @@ public class DownloadManager {
     }
 
     public long getSpeedShare(DownloadTask task) {
+        long individual = task.getSpeedLimitKb() * 1024L;
+        long share = 0;
         long limit = globalSpeedLimit;
-        if (limit <= 0) {
-            return 0;
+        if (limit > 0) {
+            long totalWeight = 0;
+            for (ActiveDownload entry : active.values()) {
+                totalWeight += entry.task.getPriority().getWeight();
+            }
+            long ownWeight = task.getPriority().getWeight();
+            if (totalWeight < ownWeight) {
+                totalWeight = ownWeight;
+            }
+            share = Math.max(1024, limit * ownWeight / totalWeight);
         }
-        long totalWeight = 0;
-        for (ActiveDownload entry : active.values()) {
-            totalWeight += entry.task.getPriority().getWeight();
+        if (individual > 0) {
+            return share > 0 ? Math.min(share, individual) : individual;
         }
-        long ownWeight = task.getPriority().getWeight();
-        if (totalWeight < ownWeight) {
-            totalWeight = ownWeight;
-        }
-        return Math.max(1024, limit * ownWeight / totalWeight);
+        return share;
+    }
+
+    public void setSpeedLimit(DownloadTask task, int kilobytesPerSec) {
+        task.setSpeedLimitKb(kilobytesPerSec);
+        repository.updateSpeedLimit(task.getId(), task.getSpeedLimitKb());
+        fire(l -> l.onTaskUpdated(task));
     }
 
     public void setPriority(DownloadTask task, DownloadPriority priority) {

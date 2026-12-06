@@ -11,10 +11,11 @@ import java.util.List;
 public class StatisticsRepository {
 
     public record DownloadRecord(String fileName, String url, String host, long bytes,
-                                 long transferredBytes, long durationMs, double avgSpeed, String result) {}
+                                 long transferredBytes, long durationMs, double avgSpeed,
+                                 double peakSpeed, String result) {}
 
     public record Summary(long completed, long failed, long totalBytes,
-                          long transferredBytes, long durationMs, double maxSpeed) {
+                          long transferredBytes, long durationMs, double maxSpeed, long averageDurationMs) {
         public double averageSpeed() {
             return durationMs > 0 ? transferredBytes * 1000.0 / durationMs : 0;
         }
@@ -33,8 +34,8 @@ public class StatisticsRepository {
     public synchronized void add(DownloadRecord record) {
         String sql = """
             INSERT INTO DownloadStats
-                (file_name, url, host, bytes, transferred_bytes, duration_ms, avg_speed, result)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (file_name, url, host, bytes, transferred_bytes, duration_ms, avg_speed, peak_speed, result)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         try (Connection conn = dbContext.connect();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -45,7 +46,8 @@ public class StatisticsRepository {
             pstmt.setLong(5, record.transferredBytes());
             pstmt.setLong(6, record.durationMs());
             pstmt.setDouble(7, record.avgSpeed());
-            pstmt.setString(8, record.result());
+            pstmt.setDouble(8, record.peakSpeed());
+            pstmt.setString(9, record.result());
             pstmt.executeUpdate();
         } catch (SQLException e) {
             System.err.println("Помилка запису статистики: " + e.getMessage());
@@ -60,7 +62,8 @@ public class StatisticsRepository {
                 COALESCE(SUM(CASE WHEN result = 'COMPLETED' THEN bytes ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN result = 'COMPLETED' THEN transferred_bytes ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN result = 'COMPLETED' THEN duration_ms ELSE 0 END), 0),
-                COALESCE(MAX(CASE WHEN result = 'COMPLETED' THEN avg_speed END), 0)
+                COALESCE(MAX(CASE WHEN result = 'COMPLETED' THEN MAX(peak_speed, avg_speed) END), 0),
+                COALESCE(AVG(CASE WHEN result = 'COMPLETED' THEN duration_ms END), 0)
             FROM DownloadStats
         """;
         try (Connection conn = dbContext.connect();
@@ -68,12 +71,12 @@ public class StatisticsRepository {
              ResultSet rs = stmt.executeQuery(sql)) {
             if (rs.next()) {
                 return new Summary(rs.getLong(1), rs.getLong(2), rs.getLong(3),
-                        rs.getLong(4), rs.getLong(5), rs.getDouble(6));
+                        rs.getLong(4), rs.getLong(5), rs.getDouble(6), (long) rs.getDouble(7));
             }
         } catch (SQLException e) {
             System.err.println("Помилка читання статистики: " + e.getMessage());
         }
-        return new Summary(0, 0, 0, 0, 0, 0);
+        return new Summary(0, 0, 0, 0, 0, 0, 0);
     }
 
     public synchronized List<Daily> getDaily(int maxDays) {

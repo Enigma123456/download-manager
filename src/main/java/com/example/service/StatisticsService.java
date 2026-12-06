@@ -19,6 +19,7 @@ public class StatisticsService implements DownloadListener {
         long bytesAtStart;
         long activeMs;
         long transferred;
+        double peakSpeed;
     }
 
     private final StatisticsRepository repository;
@@ -44,6 +45,14 @@ public class StatisticsService implements DownloadListener {
     @Override
     public synchronized void onTaskRemoved(DownloadTask task) {
         sessions.remove(task.getId());
+    }
+
+    @Override
+    public synchronized void onProgress(DownloadTask task) {
+        Session session = sessions.get(task.getId());
+        if (session != null && session.running) {
+            session.peakSpeed = Math.max(session.peakSpeed, task.getSpeedBytesPerSec());
+        }
     }
 
     @Override
@@ -88,7 +97,8 @@ public class StatisticsService implements DownloadListener {
         long bytes = task.getTotalBytes() >= 0 ? task.getTotalBytes() : task.getDownloadedBytes();
         double avgSpeed = session.activeMs > 0 ? session.transferred * 1000.0 / session.activeMs : 0;
         repository.add(new DownloadRecord(FileNames.nameOf(task.getSavePath()), task.getUrl(),
-                hostOf(task.getUrl()), bytes, session.transferred, session.activeMs, avgSpeed, result));
+                hostOf(task.getUrl()), bytes, session.transferred, session.activeMs, avgSpeed,
+                Math.max(session.peakSpeed, avgSpeed), result));
     }
 
     private static String hostOf(String url) {

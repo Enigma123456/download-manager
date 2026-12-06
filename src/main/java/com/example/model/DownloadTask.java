@@ -12,6 +12,7 @@ public class DownloadTask {
     private volatile String errorMessage;
     private volatile double speedBytesPerSec;
     private volatile DownloadPriority priority = DownloadPriority.NORMAL;
+    private volatile int speedLimitKb;
     private volatile int connections = 1;
 
     public DownloadTask(String url, String savePath) {
@@ -51,6 +52,9 @@ public class DownloadTask {
 
     public double getSpeedBytesPerSec() { return speedBytesPerSec; }
     public void setSpeedBytesPerSec(double speed) { this.speedBytesPerSec = speed; }
+
+    public int getSpeedLimitKb() { return speedLimitKb; }
+    public void setSpeedLimitKb(int kilobytesPerSec) { this.speedLimitKb = Math.max(0, kilobytesPerSec); }
 
     public int getConnections() { return connections; }
     public void setConnections(int connections) { this.connections = connections; }

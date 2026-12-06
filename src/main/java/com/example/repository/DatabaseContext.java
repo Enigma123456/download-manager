@@ -1,5 +1,7 @@
 package com.example.repository;
 
+import com.example.util.AppPaths;
+
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -10,7 +12,7 @@ public class DatabaseContext {
     private final String connectionString;
 
     public DatabaseContext() {
-        this("manager.db");
+        this(AppPaths.databaseFile().toString());
     }
 
     public DatabaseContext(String dbFilePath) {
@@ -31,6 +33,7 @@ public class DatabaseContext {
                 downloaded_bytes INTEGER DEFAULT 0,
                 total_bytes INTEGER DEFAULT -1,
                 priority VARCHAR(10) DEFAULT 'NORMAL',
+                speed_limit_kb INTEGER DEFAULT 0,
                 status VARCHAR(20) DEFAULT 'PAUSED',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
@@ -53,6 +56,7 @@ public class DatabaseContext {
                 transferred_bytes INTEGER DEFAULT 0,
                 duration_ms INTEGER DEFAULT 0,
                 avg_speed REAL DEFAULT 0,
+                peak_speed REAL DEFAULT 0,
                 result VARCHAR(10) NOT NULL,
                 finished_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
@@ -63,16 +67,19 @@ public class DatabaseContext {
             stmt.execute(createTableSQL);
             stmt.execute(createSettingsSQL);
             stmt.execute(createStatsSQL);
-            ensureColumn(conn, "total_bytes", "INTEGER DEFAULT -1");
-            ensureColumn(conn, "priority", "VARCHAR(10) DEFAULT 'NORMAL'");
+            // Міграція: у вашій наявній manager.db ще немає колонки total_bytes
+            ensureColumn(conn, "DownloadTasks", "total_bytes", "INTEGER DEFAULT -1");
+            ensureColumn(conn, "DownloadTasks", "priority", "VARCHAR(10) DEFAULT 'NORMAL'");
+            ensureColumn(conn, "DownloadTasks", "speed_limit_kb", "INTEGER DEFAULT 0");
+            ensureColumn(conn, "DownloadStats", "peak_speed", "REAL DEFAULT 0");
         } catch (SQLException e) {
             System.err.println("Помилка при створенні бази даних: " + e.getMessage());
         }
     }
 
-    private void ensureColumn(Connection conn, String column, String definition) throws SQLException {
+    private void ensureColumn(Connection conn, String table, String column, String definition) throws SQLException {
         try (Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery("PRAGMA table_info(DownloadTasks)")) {
+             ResultSet rs = stmt.executeQuery("PRAGMA table_info(" + table + ")")) {
             while (rs.next()) {
                 if (column.equalsIgnoreCase(rs.getString("name"))) {
                     return;
@@ -80,7 +87,7 @@ public class DatabaseContext {
             }
         }
         try (Statement stmt = conn.createStatement()) {
-            stmt.execute("ALTER TABLE DownloadTasks ADD COLUMN " + column + " " + definition);
+            stmt.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
         }
     }
 }

@@ -20,7 +20,7 @@ public class DownloadRepository {
     }
 
     public synchronized int add(DownloadTask task) {
-        String sql = "INSERT INTO DownloadTasks (url, save_path, downloaded_bytes, total_bytes, status, priority) VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO DownloadTasks (url, save_path, downloaded_bytes, total_bytes, status, priority, speed_limit_kb) VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = dbContext.connect();
              PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
@@ -30,6 +30,7 @@ public class DownloadRepository {
             pstmt.setLong(4, task.getTotalBytes());
             pstmt.setString(5, task.getStatus().name());
             pstmt.setString(6, task.getPriority().name());
+            pstmt.setInt(7, task.getSpeedLimitKb());
             pstmt.executeUpdate();
 
             try (ResultSet keys = pstmt.getGeneratedKeys()) {
@@ -69,6 +70,18 @@ public class DownloadRepository {
         }
     }
 
+    public synchronized void updateSpeedLimit(int taskId, int kilobytesPerSec) {
+        String sql = "UPDATE DownloadTasks SET speed_limit_kb = ? WHERE task_id = ?";
+        try (Connection conn = dbContext.connect();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, kilobytesPerSec);
+            pstmt.setInt(2, taskId);
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            System.err.println("Помилка оновлення ліміту: " + e.getMessage());
+        }
+    }
+
     public synchronized void delete(int taskId) {
         String sql = "DELETE FROM DownloadTasks WHERE task_id = ?";
         try (Connection conn = dbContext.connect();
@@ -101,6 +114,7 @@ public class DownloadRepository {
                         DownloadStatus.fromDb(rs.getString("status"))
                 );
                 task.setPriority(DownloadPriority.fromDb(rs.getString("priority")));
+                task.setSpeedLimitKb(rs.getInt("speed_limit_kb"));
                 tasks.add(task);
             }
         } catch (SQLException e) {
