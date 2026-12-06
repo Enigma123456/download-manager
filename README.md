@@ -14,7 +14,7 @@
 
 ## Запуск
 
-Потрібна Java 25 або новіша.
+Потрібна Java 21 або новіша.
 
 ```
 java -jar DownloadManager-app.jar
@@ -38,7 +38,7 @@ java -jar DownloadManager-app.jar
 
 ## Для розробників
 
-Відкрийте папку проєкту в IntelliJ IDEA (Maven-проєкт, JDK 25) і запустіть `com.example.Main`.
+Відкрийте папку проєкту в IntelliJ IDEA (Maven-проєкт, JDK 21 або новіший) і запустіть `com.example.Main`.
 
 З терміналу (потрібен Maven):
 

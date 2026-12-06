@@ -67,7 +67,7 @@ public class DatabaseContext {
             stmt.execute(createTableSQL);
             stmt.execute(createSettingsSQL);
             stmt.execute(createStatsSQL);
-            // Міграція: у вашій наявній manager.db ще немає колонки total_bytes
+            // Міграція для баз, створених старішими версіями програми (без нових колонок)
             ensureColumn(conn, "DownloadTasks", "total_bytes", "INTEGER DEFAULT -1");
             ensureColumn(conn, "DownloadTasks", "priority", "VARCHAR(10) DEFAULT 'NORMAL'");
             ensureColumn(conn, "DownloadTasks", "speed_limit_kb", "INTEGER DEFAULT 0");

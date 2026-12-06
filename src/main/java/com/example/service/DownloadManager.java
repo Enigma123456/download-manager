@@ -146,7 +146,7 @@ public class DownloadManager {
         tasks.put(id, task);
         fire(l -> l.onTaskAdded(task));
 
-        startDownload(task);
+        startDownload(task, () -> {});
         return task;
     }
 
@@ -164,12 +164,10 @@ public class DownloadManager {
         if (task == null || !task.getStatus().canResume()) {
             return false;
         }
-        if (!startDownload(task)) {
-            return false;           // попередній потік ще завершується
-        }
-        persist(task);
-        fire(l -> l.onStatusChanged(task));
-        return true;
+        return startDownload(task, () -> {      // false, якщо попередній потік ще завершується
+            persist(task);
+            fire(l -> l.onStatusChanged(task));
+        });
     }
 
     public void awaitStopped(int id) {
@@ -279,12 +277,13 @@ public class DownloadManager {
 
     // ---------------- Внутрішня логіка ----------------
 
-    private boolean startDownload(DownloadTask task) {
+    private boolean startDownload(DownloadTask task, Runnable beforeLaunch) {
         ActiveDownload entry = new ActiveDownload(task, downloaderFactory.create(task, callback));
         if (active.putIfAbsent(task.getId(), entry) != null) {
             return false;
         }
         task.setStatus(DownloadStatus.DOWNLOADING);
+        beforeLaunch.run();
         try {
             executor.execute(entry.downloader);
         } catch (RejectedExecutionException e) {

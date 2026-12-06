@@ -169,6 +169,9 @@ public class SegmentedDownloader extends HttpDownloader {
                 if (code == HttpURLConnection.HTTP_OK) {
                     return new Probe(current, -1);   // сервер ігнорує Range
                 }
+                if (code == 416) {
+                    return new Probe(current, -1);   // порожній файл: Range 0-0 задовольнити неможливо
+                }
                 throw new IOException(ErrorMessages.http(code));
             } finally {
                 openConnections.remove(c);
