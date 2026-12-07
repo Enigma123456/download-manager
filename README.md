@@ -12,16 +12,39 @@
 - статистика завантажень;
 - інтеграція з браузерами Chrome, Edge, Opera та Firefox (папка `browser-extension`).
 
-## Запуск
+## Встановлення і запуск (для користувача)
 
-Потрібна Java 21 або новіша.
+Є два способи запуску. Достатньо одного, оберіть той, що підходить.
+
+### Варіант 1. Готова програма `DownloadManager.exe` (Windows, Java не потрібна)
+
+Підійде, якщо вам передали папку `DownloadManager` (або архів із нею).
+
+1. Якщо програма прийшла в архіві `.zip`, розпакуйте його (права кнопка, «Розпакувати все»).
+   Запускати з-під архіву не можна.
+2. Відкрийте розпаковану папку `DownloadManager` і двічі клацніть `DownloadManager.exe`.
+3. Якщо Windows покаже вікно «Windows захистила ваш ПК», натисніть «Докладніше», потім
+   «Все одно виконати». Так буває з будь-якою програмою без цифрового підпису.
+
+Файл `DownloadManager.exe` працює лише разом із сусідніми папками `app` і `runtime`, тому
+не переносьте його окремо: переносьте всю папку `DownloadManager`.
+
+### Варіант 2. Файл `DownloadManager-app.jar` (потрібна Java 21 або новіша)
+
+1. Перевірте, чи встановлена Java: відкрийте PowerShell і виконайте `java -version`.
+   Якщо команда не знайдена або версія нижча за 21, встановіть Java 21 (наприклад, з adoptium.net).
+2. Покладіть `DownloadManager-app.jar` у будь-яку папку.
+3. Двічі клацніть на файл. Якщо вікно не відкрилось, відкрийте PowerShell у цій папці й виконайте:
 
 ```
 java -jar DownloadManager-app.jar
 ```
 
-Дані програми (база `manager.db`) зберігаються в папці користувача:
+### Де зберігаються дані
+
+Історія й налаштування (база `manager.db`) лежать у папці користувача, а не поруч із програмою:
 `%APPDATA%\DownloadManager` у Windows, `~/.download-manager` в інших системах.
+Тому при оновленні або перенесенні програми історія не зникає.
 
 ## Як користуватись
 
@@ -38,15 +61,49 @@ java -jar DownloadManager-app.jar
 
 ## Для розробників
 
-Відкрийте папку проєкту в IntelliJ IDEA (Maven-проєкт, JDK 21 або новіший) і запустіть `com.example.Main`.
+### Запуск із середовища розробки
 
-З терміналу (потрібен Maven):
+Відкрийте папку проєкту в IntelliJ IDEA (Maven-проєкт, JDK 21 або новіший) і запустіть
+`com.example.Main`.
+
+### Збірка `.jar`
+
+У IntelliJ: праворуч вкладка **Maven**, розділ `DownloadManager`, `Lifecycle`. Двічі клацніть
+`clean`, потім `package` (на `package` також запускаються тести).
+Готовий файл: `target/DownloadManager-app.jar`.
+
+Те саме з терміналу, якщо Maven встановлений окремо:
 
 ```
 mvn test                # тести
 mvn clean package       # збірка; готовий файл: target/DownloadManager-app.jar
 ```
 
-Структура: `src/main/java/com/example` (`command`, `downloader`, `integration`, `model`,
-`observer`, `repository`, `service`, `ui`, `util`), `src/test` (тести),
-`browser-extension` (розширення браузера), `tools` (допоміжні скрипти).
+Файл `target/DownloadManager-app.jar` містить усі потрібні бібліотеки (зокрема SQLite). Інший
+файл `target/DownloadManager-1.0-SNAPSHOT.jar` містить лише код проєкту, окремо він не запускається.
+
+### Збірка `.exe` (необов'язково)
+
+Після `package` у терміналі IntelliJ, з кореня проєкту:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\make-app.ps1
+```
+
+Скрипт сам знаходить `jpackage` у JDK. Якщо не знайшов, спершу вкажіть шлях до JDK:
+`$env:JAVA_HOME = "C:\Users\<користувач>\.jdks\<назва JDK>"`.
+
+Результат:
+
+- `dist\DownloadManager\DownloadManager.exe` разом із папками `app` і `runtime` (власна Java);
+  передавати треба всю папку `dist\DownloadManager`;
+- `dist\DownloadManager-app.jar`: копія jar для запуску через Java.
+
+Папки `build` і `dist` створюються автоматично, скрипт сам очищає їх перед кожною збіркою.
+У репозиторій вони не потрапляють (див. `.gitignore`).
+
+### Структура проєкту
+
+`src/main/java/com/example` (`command`, `downloader`, `integration`, `model`, `observer`,
+`repository`, `service`, `ui`, `util`), `src/test` (тести), `browser-extension` (розширення
+браузера), `tools` (допоміжні скрипти).
