@@ -14,7 +14,7 @@ import com.example.ui.MainWindow;
 import javax.swing.SwingUtilities;
 import java.io.IOException;
 
-/** Точка входу застосунку. */
+
 public class Main {
     public static void main(String[] args) {
         DatabaseContext context = new DatabaseContext();
@@ -33,7 +33,7 @@ public class Main {
         SwingUtilities.invokeLater(() -> new MainWindow(manager, settings, statistics).setVisible(true));
     }
 
-    /** Локальний сервер для розширень браузера. Якщо порт зайнятий, програма просто працює без нього. */
+    // Локальний сервер для розширень браузера. Якщо порт зайнятий, програма просто працює без нього.
     private static void startBrowserIntegration(DownloadManager manager, AppSettings settings) {
         try {
             BrowserIntegrationServer server = new BrowserIntegrationServer(

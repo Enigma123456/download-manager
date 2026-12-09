@@ -5,7 +5,6 @@ import com.example.downloader.HttpDownloader;
 import com.example.model.DownloadPriority;
 import com.example.model.DownloadStatus;
 import com.example.model.DownloadTask;
-import com.example.observer.DownloadListener;
 import com.example.repository.DownloadRepository;
 import com.example.util.FileNames;
 import com.example.util.PartFiles;

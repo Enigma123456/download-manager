@@ -2,7 +2,7 @@ package com.example;
 
 import com.example.model.DownloadStatus;
 import com.example.model.DownloadTask;
-import com.example.observer.DownloadListener;
+import com.example.service.DownloadListener;
 import com.example.service.DownloadManager;
 import com.example.support.InMemoryDownloadRepository;
 import com.example.support.TestHttpServer;

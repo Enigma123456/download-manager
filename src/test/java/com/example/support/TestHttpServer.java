@@ -12,13 +12,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.Executors;
 
 /**
- * Локальний HTTP-сервер для тестів: тестуємо завантаження без інтернету.
+ * Локальний HTTP-сервер для тестів: тестує завантаження без інтернету.
  *  /file.bin            - швидко, підтримує Range (докачування)
  *  /slow.bin            - повільно (10 мс на 4 КБ), підтримує Range (щоб встигти натиснути паузу)
  *  /veryslow.bin        - дуже повільно (40 мс на 4 КБ), підтримує Range
  *  /norange.bin         - швидко, ігнорує Range (завжди 200)
  *  /slow-norange.bin    - повільно, ігнорує Range
- *  /limited.bin         - повільно, але не більше 2 одночасних з'єднань (інакше 429), як у Hetzner
+ *  /limited.bin         - повільно, але не більше 2 одночасних з'єднань (інакше 429)
  *  /busy-after-probe.bin - пробний запит Range 0-0 проходить, усі інші дістають 429
  *  /redirect            - 302 на /file.bin
  *  будь-що інше         - 404

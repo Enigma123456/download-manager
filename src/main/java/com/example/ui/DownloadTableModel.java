@@ -2,7 +2,7 @@ package com.example.ui;
 
 import com.example.model.DownloadStatus;
 import com.example.model.DownloadTask;
-import com.example.observer.DownloadListener;
+import com.example.service.DownloadListener;
 import com.example.service.DownloadManager;
 import com.example.util.Formats;
 

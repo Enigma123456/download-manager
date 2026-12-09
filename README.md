@@ -104,6 +104,8 @@ powershell -ExecutionPolicy Bypass -File tools\make-app.ps1
 
 ### Структура проєкту
 
-`src/main/java/com/example` (`command`, `downloader`, `integration`, `model`, `observer`,
-`repository`, `service`, `ui`, `util`), `src/test` (тести), `browser-extension` (розширення
-браузера), `tools` (допоміжні скрипти).
+`src/main/java/com/example` (`ui`: вікна; `controller`: дії користувача з історією скасування;
+`service`: менеджер завантажень, статистика, налаштування; `downloader`: завантаження одним потоком
+і сегментами; `repository`: робота з базою SQLite; `model`: завдання, статуси, пріоритети;
+`integration`: локальний сервер для розширення браузера; `util`: допоміжні класи),
+`src/test` (тести), `browser-extension` (розширення браузера), `tools` (допоміжні скрипти).

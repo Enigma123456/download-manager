@@ -1,7 +1,6 @@
 package com.example.service;
 
 import com.example.model.DownloadTask;
-import com.example.observer.DownloadListener;
 import com.example.repository.StatisticsRepository;
 import com.example.repository.StatisticsRepository.DownloadRecord;
 import com.example.util.FileNames;

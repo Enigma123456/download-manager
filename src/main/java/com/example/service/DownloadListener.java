@@ -1,4 +1,4 @@
-package com.example.observer;
+package com.example.service;
 
 import com.example.model.DownloadTask;
 

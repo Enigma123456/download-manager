@@ -1,7 +1,7 @@
 package com.example;
 
-import com.example.command.CommandHistory;
-import com.example.command.DownloadCommand;
+import com.example.controller.CommandHistory;
+import com.example.controller.DownloadCommand;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

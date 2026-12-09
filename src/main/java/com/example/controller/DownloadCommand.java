@@ -1,4 +1,4 @@
-package com.example.command;
+package com.example.controller;
 
 public interface DownloadCommand {
 

@@ -1,12 +1,12 @@
 package com.example.ui;
 
-import com.example.command.ChangePriorityCommand;
-import com.example.command.ChangeSpeedLimitCommand;
-import com.example.command.CommandHistory;
-import com.example.command.DeleteDownloadCommand;
-import com.example.command.PauseDownloadCommand;
-import com.example.command.ResumeDownloadCommand;
-import com.example.command.StartDownloadCommand;
+import com.example.controller.ChangePriorityCommand;
+import com.example.controller.ChangeSpeedLimitCommand;
+import com.example.controller.CommandHistory;
+import com.example.controller.DeleteDownloadCommand;
+import com.example.controller.PauseDownloadCommand;
+import com.example.controller.ResumeDownloadCommand;
+import com.example.controller.StartDownloadCommand;
 import com.example.model.DownloadPriority;
 import com.example.model.DownloadTask;
 import com.example.repository.StatisticsRepository;

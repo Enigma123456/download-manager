@@ -1,4 +1,4 @@
-package com.example.command;
+package com.example.controller;
 
 import java.util.ArrayDeque;
 import java.util.Deque;

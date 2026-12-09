@@ -1,4 +1,4 @@
-package com.example.command;
+package com.example.controller;
 
 import com.example.model.DownloadStatus;
 import com.example.model.DownloadTask;
